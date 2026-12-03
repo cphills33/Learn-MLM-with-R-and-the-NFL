@@ -78,3 +78,21 @@
 # Keep instructor answer sheets and solutions private.
 /Week 5/*[Aa]nswer*
 /Week 5/*[Ss]olution*
+
+# Week 6: allow only student materials and the optional student plot.
+!/Week 6/
+/Week 6/*
+!/Week 6/README.md
+!/Week 6/SOURCES.md
+!/Week 6/Week_6_Worksheet.qmd
+!/Week 6/helper-functions.R
+!/Week 6/week-06-my-plot.png
+!/Week 6/data/
+/Week 6/data/*
+!/Week 6/data/games_2025.csv
+!/Week 6/data/PROVENANCE.md
+
+# Superseded Elo code and instructor answers remain local.
+/Week 6/elo.R
+/Week 6/*[Aa]nswer*
+/Week 6/*[Ss]olution*

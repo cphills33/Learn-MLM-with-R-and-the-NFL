@@ -1,0 +1,455 @@
+---
+title: "Week 6: A mean, a line, and a residual"
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: true
+  message: false
+---
+
+This week we'll take a regression equation apart and see what each piece does.
+
+We'll start with a mean. Then we'll add a predictor, locate a fitted value, and measure the gap between that value and an observation. Finally, we'll change what zero means.
+
+## Before we start
+
+Our real-data question is: how are home-team points related to away-team points in the same game?
+
+Both scores are measured during the same game. We're describing an association, not making a pregame forecast or testing a causal effect. The goal is to learn skills that also apply to teaching and research.
+
+## Load packages
+
+We need to load the tidyverse and the helper-functions script.
+Write the code for that.
+
+```{r}
+library(tidyverse)
+source("helper-functions.R")
+```
+
+## Import data
+
+We're going to load that same 'games_2025.csv' file located in the data folder.
+Write the code for that.
+
+```{r}
+games <- read_csv("data/games_2025.csv", show_col_types = FALSE)
+```
+
+
+Write the verbal description:
+
+1. START with games.
+2. THEN
+
+```{r}
+games |>
+  filter(season == 2025) -> season_games
+
+season_games |>
+  filter(!is.na(home_score), !is.na(away_score)) -> analysis_games
+
+analysis_games |>
+  select(game_id, home_team, away_team, home_score, away_score)
+```
+
+Click through the output. One row represents **one game**. We are keeping that structure throughout this lesson.
+
+- Our response, **y**, is `home_score`, measured in points.
+- Our predictor, **x**, is `away_score`, also measured in points.
+
+The words response and predictor describe their roles in this equation. They do not establish which variable causes which.
+
+## 1. A mean is a model
+
+What value could we use to summarize home-team points before considering any predictor?
+
+```{r}
+analysis_games |>
+  summarise(mean_home_score = mean(home_score))
+
+mean_model <- lm(home_score ~ 1, data = analysis_games)
+coef(mean_model)
+```
+
+In an R model formula, `1` represents an intercept. The model `home_score ~ 1` has an intercept and no other predictors. Its fitted value is the same for every game: the mean home score.
+
+Compare the two numbers in the output. Why do they match?
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+analysis_games |>
+  ggplot(aes(x = away_score, y = home_score)) +
+  geom_point(alpha = 0.4, color = "#176B87") +
+  labs(title = "Start with a mean",
+       subtitle = "2025 regular season; one point represents one game",
+       x = "Away-team points (x)", y = "Home-team points (y)",
+       caption = "Data: nflverse/nfldata via nflreadr") +
+  theme_nfl_lab() -> score_plot
+
+score_plot +
+  geom_hline(yintercept = unname(coef(mean_model)[1]),
+             color = "#B44737", linewidth = 1) -> mean_plot
+
+mean_plot
+```
+
+The x-axis is on the graph, but the mean model does not use x. Its line stays flat.
+
+Find one observation above the line and one below it. What would we lose if we showed only the mean and hid all the observations?
+
+## 2. Add a slope
+
+Before running the next chunk, guess whether the fitted line will slope up, slope down, or be nearly flat.
+
+```{r}
+score_model <- lm(home_score ~ away_score, data = analysis_games)
+coef(score_model)
+```
+
+`home_score ~ away_score` tells R to model home-team points as a function of away-team points. An intercept is included by default.
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+score_plot +
+  geom_hline(yintercept = unname(coef(mean_model)[1]),
+             color = "grey50", linetype = "dashed", linewidth = 0.8) +
+  geom_abline(intercept = unname(coef(score_model)[1]),
+              slope = unname(coef(score_model)[2]),
+              color = "#B44737", linewidth = 1) +
+  labs(title = "What changes when we add away-team points?",
+       subtitle = "Dashed: mean model; solid: regression with a predictor") -> fitted_plot
+
+fitted_plot
+```
+
+The fitted slope in this dataset is close to zero. That is a result to interpret, not a problem to repair. Adding a predictor does not guarantee a useful relationship.
+
+Some score pairs occur in multiple games, so points can overlap.
+
+## 3. Read the equation
+
+For each observation $i$:
+
+$$
+y_i = b_0 + b_1x_i + e_i
+$$
+
+| Part | What it represents here | Units |
+|---|---|---|
+| $y_i$ | The observed home score for game i | Points |
+| $b_0$ | The intercept: fitted home score when away points = 0 | Points |
+| $b_1$ | The slope: change in fitted home score per additional away point | Home points per away point |
+| $x_i$ | The observed away score for game i | Away points |
+| $e_i$ | The residual: observed home score minus fitted home score | Points |
+
+The fitted value, written $\hat{y}_i$ ("y-hat"), is just the part on the line:
+
+$$
+\hat{y}_i = b_0 + b_1x_i
+$$
+
+So $y_i = \hat{y}_i + e_i$. The residual belongs in the equation for an observed value; it is not an extra value we add when calculating the fitted line.
+
+Here we use $e_i$ for a calculated sample residual. In statistical model descriptions, an error term can instead refer to an unobserved deviation from the population relationship.
+
+**Your interpretation:** Use the real coefficients to explain the fitted home score at x = 0 and the change associated with one additional away point. Include the units.
+
+## 4. Make the pieces easier to see
+
+The real fitted line is nearly flat, so we'll use six **invented** observations to see the geometry. These are not NFL data.
+
+The line below is one we choose, not a line fitted by `lm()`.
+
+```{r}
+toy <- tibble(x = 0:5, y = c(2, 5, 4, 8, 9, 8))
+
+chosen_intercept <- 3
+chosen_slope <- 2
+
+toy |>
+  mutate(yhat = chosen_intercept + chosen_slope * x,
+         residual = y - yhat) -> toy_values
+
+toy_values
+```
+
+Find x = 3. Calculate its fitted value using `3 + 2 * 3`. Then subtract that value from its observed y.
+
+Before changing any values, run the graph below. Complete the hand calculation first, then compare it with the table and picture.
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+# These coordinates follow the chosen line, so the picture updates if you edit it.
+y_at_zero <- chosen_intercept
+y_at_one <- chosen_intercept + chosen_slope
+y_at_three <- chosen_intercept + 3 * chosen_slope
+
+toy_values |>
+  filter(x == 3) -> toy_focus
+
+ggplot(toy_values, aes(x = x, y = y)) +
+  geom_point(size = 3, color = "grey35") +
+  geom_abline(intercept = chosen_intercept, slope = chosen_slope,
+              color = "#176B87", linewidth = 1) +
+  geom_point(aes(y = yhat), shape = 1, size = 3, color = "#176B87") +
+  annotate("point", x = 0, y = y_at_zero, size = 4, shape = 15,
+           color = "#176B87") +
+  annotate("segment", x = 1, xend = 3, y = y_at_one, yend = y_at_one,
+           color = "grey45", linetype = "dashed") +
+  annotate("segment", x = 3, xend = 3, y = y_at_one, yend = y_at_three,
+           color = "grey45", linetype = "dashed") +
+  geom_segment(data = toy_focus,
+               aes(xend = x, y = yhat, yend = y),
+               color = "#B44737", linewidth = 1.4) +
+  annotate("text", x = 1.8, y = y_at_one - 1.5, label = "Change in x = 2") +
+  annotate("text", x = 4.1, y = (y_at_one + y_at_three) / 2,
+           label = paste("Change in fitted y =", 2 * chosen_slope)) +
+  labs(title = "A chosen line and six invented observations",
+       subtitle = "Square: intercept; open circles: fitted values; red segment: residual at x = 3",
+       x = "Invented x", y = "Invented y",
+       caption = "Invented data; line coefficients chosen, not estimated") +
+  scale_x_continuous(breaks = 0:5) +
+  theme_nfl_lab() -> toy_plot
+
+toy_plot
+```
+
+The dashed triangle shows the slope: change in fitted y divided by change in x. A bigger slope has a steeper line; the scale and units of the axes still matter.
+
+Try these one at a time. Rerun both the calculation and graph chunks after each change:
+
+- Increase `chosen_intercept` from 3 to 5. What moves? What stays the same?
+- Restore the intercept to 3 and change `chosen_slope` from 2 to 1.
+- Try a negative slope. What happens to fitted values as x increases?
+
+A positive residual places an observation above the line; a negative residual places it below. Changing a chosen line changes its residuals without changing the observed points.
+
+## 5. Fit is a choice of coefficients
+
+For an intercept-only or simple unweighted regression, `lm()` chooses coefficients to minimize the **sum of squared residuals**. Squaring means positive and negative gaps cannot cancel, and larger gaps receive more weight.
+
+```{r}
+mean_residuals <- residuals(mean_model)
+line_residuals <- residuals(score_model)
+
+tibble(model = c("Mean only", "Intercept and slope"),
+       sum_squared_residuals = c(sum(mean_residuals^2),
+                                 sum(line_residuals^2)))
+```
+
+Both models use exactly the same observations. Adding a slope cannot increase the minimized sum of squared residuals here, because a slope of zero would reproduce the mean model. That fact alone does not show that the predictor is substantively useful or that the relationship is causal.
+
+## 6. Trace one real game
+
+```{r}
+analysis_games |>
+  mutate(fitted_home_score = fitted(score_model),
+         residual = residuals(score_model)) -> model_games
+
+# Pick one row to follow. Change the row number to inspect another game.
+model_games |>
+  slice(1) -> focus_game
+
+focus_game |>
+  transmute(game_id, home_team, away_team,
+            x = away_score, observed_y = home_score,
+            intercept = unname(coef(score_model)[1]),
+            slope = unname(coef(score_model)[2]),
+            slope_times_x = slope * x,
+            fitted_y = fitted_home_score,
+            residual)
+```
+
+Use the values in this row to calculate:
+
+1. Slope × x.
+2. Intercept + slope × x.
+3. Observed y − fitted y.
+
+Use the full-precision values in R to check your answer; the displayed table may round them.
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+fitted_plot +
+  geom_segment(data = focus_game,
+               aes(xend = away_score, y = fitted_home_score, yend = home_score),
+               color = "#B44737", linewidth = 1.4) +
+  geom_point(data = focus_game, aes(y = fitted_home_score),
+             shape = 1, size = 5, color = "#B44737") +
+  geom_point(data = focus_game, size = 3, shape = 17, color = "#B44737") +
+  labs(title = "Follow one game from the fitted line to the observed score",
+       subtitle = "Open circle: fitted score; triangle: observed score; red segment: their difference") -> focus_plot
+
+focus_plot
+```
+
+Click through the full output below. Find a positive residual, a negative residual, and two games with the same away score. Do the two games necessarily have the same observed home score? Do they have the same fitted home score?
+
+```{r}
+model_games |>
+  select(game_id, home_team, away_team, away_score, home_score,
+         fitted_home_score, residual)
+```
+
+## 7. Change what zero means
+
+In the current model, x = 0 means the away team scored zero. What if we wanted the intercept to describe a game with an **average** away score instead?
+
+```{r}
+mean_away_score <- mean(analysis_games$away_score)
+
+analysis_games |>
+  mutate(away_centered = away_score - mean_away_score) -> centered_games
+
+centered_model <- lm(home_score ~ away_centered, data = centered_games)
+
+mean_away_score
+coef(score_model)
+coef(centered_model)
+```
+
+Subtracting the mean is called **mean centering**. A centered x of 0 now means the average away score in these data, not zero points.
+
+Complete the verbal description and inspect the output:
+
+```{r}
+centered_games |>
+  select(away_score, away_centered, home_score)
+```
+
+Find a negative centered value. Does that mean the away team scored a negative number of points?
+
+```{r}
+# Put the same observations on two versions of the x-axis.
+bind_rows(
+  analysis_games |>
+    transmute(axis = "1. Original x: zero away points", x = away_score, y = home_score),
+  centered_games |>
+    transmute(axis = "2. Centered x: average away points", x = away_centered, y = home_score)
+) -> centering_points
+
+centering_lines <- tibble(
+  axis = c("1. Original x: zero away points", "2. Centered x: average away points"),
+  intercept = c(unname(coef(score_model)[1]), unname(coef(centered_model)[1])),
+  slope = c(unname(coef(score_model)[2]), unname(coef(centered_model)[2]))
+)
+```
+
+```{r}
+#| fig-width: 11
+#| fig-height: 6
+
+centering_points |>
+  ggplot(aes(x = x, y = y)) +
+  geom_point(alpha = 0.35, color = "grey45") +
+  geom_vline(xintercept = 0, color = "grey55", linetype = "dashed") +
+  geom_abline(data = centering_lines,
+              aes(intercept = intercept, slope = slope),
+              color = "#176B87", linewidth = 1) +
+  geom_point(data = centering_lines, aes(x = 0, y = intercept),
+             shape = 15, size = 3, color = "#B44737") +
+  facet_wrap(~axis, scales = "free_x") +
+  labs(title = "Move zero and change the intercept's meaning",
+       subtitle = "Same games and fitted values; dashed line marks x = 0 in each panel",
+       x = "Away points or deviation from average away points",
+       y = "Home-team points",
+       caption = "Square: intercept; data: nflverse/nfldata via nflreadr, 2025 regular season") +
+  theme_nfl_lab() -> centering_plot
+
+centering_plot
+```
+
+The x-axes use different zero points. The centered model's intercept refers to the average x. In this simple regression with an intercept, that fitted value also equals the sample mean of y.
+
+```{r}
+tibble(original_intercept = unname(coef(score_model)[1]),
+       centered_intercept = unname(coef(centered_model)[1]),
+       mean_home_score = mean(analysis_games$home_score),
+       original_slope = unname(coef(score_model)[2]),
+       centered_slope = unname(coef(centered_model)[2]))
+
+all.equal(unname(fitted(score_model)), unname(fitted(centered_model)))
+```
+
+`TRUE` means the fitted values agree within numerical tolerance. Centering changes the reference point, not the fit of this model.
+
+**Explain:** Which coefficient changed? Which did not? What does each intercept mean? Why would a meaningful zero help when interpreting measurements in a research study?
+
+## Optional: inspect the residuals
+
+```{r}
+#| fig-width: 9
+#| fig-height: 5
+
+model_games |>
+  ggplot(aes(x = fitted_home_score, y = residual)) +
+  geom_hline(yintercept = 0, color = "grey55", linetype = "dashed") +
+  geom_point(alpha = 0.4, color = "#176B87") +
+  labs(title = "What remains after fitting the line?",
+       x = "Fitted home-team points", y = "Residual (points)",
+       caption = "Data: nflverse/nfldata via nflreadr; 2025 regular season") +
+  theme_nfl_lab()
+```
+
+Look for patterns or large gaps worth investigating. These residuals come from the same games used to fit the model. We have not checked all assumptions or tested the model on new data.
+
+## Your turn: explain a picture
+
+Choose a real game with `slice()` and create a figure showing:
+
+- The observations and fitted regression line.
+- The fitted value for your game.
+- The observed value and its vertical residual segment.
+
+You can adapt the `focus_plot` code. Give the figure an informative title and include the season, source, and units. Store it as `my_plot` and display it.
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+# Build and display my_plot here.
+```
+
+In your own words, explain the intercept, slope, fitted value, and residual for that game. Then explain what would change if we centered x. Use a small table or annotated drawing if that helps.
+
+## A step toward multilevel modeling
+
+The same teams appear in multiple games, both at home and away. A single line may miss shared patterns among observations involving the same team. Later we will learn how models can allow groups to have different intercepts and slopes. We have not yet justified ordinary independent-error standard errors or p-values for these games.
+
+For now: identify the observation, label the equation, and explain the line and its gaps. Next week we'll examine categorical predictors and interactions through pictures.
+
+## Save your figure
+
+After creating `my_plot`, enable this chunk by changing `eval: false` to `eval: true`.
+
+```{r}
+#| eval: false
+
+ggsave("week-06-my-plot.png", plot = my_plot,
+       width = 9, height = 6, units = "in", dpi = 300, bg = "white")
+```
+
+## Bring to lab
+
+- Show your annotated figure and state what one point represents.
+- Reconstruct a fitted value and residual using the equation.
+- Explain the meaning of zero before and after centering.
+- Name a teaching or research measurement where the meaning of zero matters.
+
+Restart R and render the complete document. The optional graduate GitHub task is to make a branch for one figure revision and inspect the diff before merging.
+
+## Teaching sources
+
+Adapted by Curtis Phills from Elizabeth Page-Gould's visual GLM teaching materials and his earlier course remix. The original materials are available at [Page-Gould's OSF collection](https://osf.io/q6wnd/). This lesson adds NFL examples, the invented six-point illustration, calculation exercises, and new R plotting code. See [SOURCES.md](SOURCES.md) for attribution and reuse terms.
