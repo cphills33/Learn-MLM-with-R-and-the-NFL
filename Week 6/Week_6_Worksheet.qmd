@@ -10,23 +10,20 @@ execute:
   message: false
 ---
 
-This week we'll take a regression equation apart and see what each piece does.
+This week we learn about linear regressions.
 
-We'll start with a mean. Then we'll add a predictor, locate a fitted value, and measure the gap between that value and an observation. Finally, we'll change what zero means.
+This basic general linear model (fitting a line through the data) is extremely powerful. 
 
-## Before we start
-
-Our real-data question is: how are home-team points related to away-team points in the same game?
-
-Both scores are measured during the same game. We're describing an association, not making a pregame forecast or testing a causal effect. The goal is to learn skills that also apply to teaching and research.
+We'll visualize each part of the general linear model
 
 ## Load packages
 
-We need to load the tidyverse and the helper-functions script.
+We need to load the tidyverse, corrr, and the helper-functions script.
 Write the code for that.
 
 ```{r}
 library(tidyverse)
+library(corrr)
 source("helper-functions.R")
 ```
 
@@ -56,87 +53,156 @@ analysis_games |>
   select(game_id, home_team, away_team, home_score, away_score)
 ```
 
-Click through the output. One row represents **one game**. We are keeping that structure throughout this lesson.
+## The y and the x
 
-- Our response, **y**, is `home_score`, measured in points.
-- Our predictor, **x**, is `away_score`, also measured in points.
+Y goes on the vertical axis
+X goes on the horizontal axis
 
-The words response and predictor describe their roles in this equation. They do not establish which variable causes which.
+These are two important parts of the general linear model
+
+The general linear model will describe the relation between y (the response) and x (the predictor).
+
+For today:
+- **y**, the response, is `home_score`.
+- **x**, the predictor, is `away_score`.
 
 ## 1. A mean is a model
 
-What value could we use to summarize home-team points before considering any predictor?
+We'll plot all the values for `home_score`.
 
+Our 'model' of that distribution will be the mean--a single point.
+
+### First let's calculate the means of home_score
 ```{r}
 analysis_games |>
   summarise(mean_home_score = mean(home_score))
-
-mean_model <- lm(home_score ~ 1, data = analysis_games)
-coef(mean_model)
 ```
 
-In an R model formula, `1` represents an intercept. The model `home_score ~ 1` has an intercept and no other predictors. Its fitted value is the same for every game: the mean home score.
+### Now let's calculate the mean using the linear equation
 
-Compare the two numbers in the output. Why do they match?
+For this we'll use the 'lm()' function.
+
+lm stands for linear model.
+
+```{r}
+lm(formula = home_score ~ 1, 
+   data = analysis_games) -> mean_model
+
+mean_model
+```
+
+### Let's read the above code!
+
+1. First, we call the 'lm()' function (linear model).
+2. Then we tell the lm() function which formula we want to use.
+    - Some things to remember:
+        - In R, the '~' (tilda) is a formula symbol. On the left side we put 'y'. On the right side we put the predictors.
+        - In R, `1` represents an intercept. So our formula is just "the intercept predicts home_score"
+        
+### Now lets read the above output
+
+The intercept is 24.05.
+
+That's the same as the mean!
+
+### We've learned that in the general linear model, the intercept is the mean!
+        
+Let's plot this.
 
 ```{r}
 #| fig-width: 9
 #| fig-height: 6
 
 analysis_games |>
-  ggplot(aes(x = away_score, y = home_score)) +
-  geom_point(alpha = 0.4, color = "#176B87") +
-  labs(title = "Start with a mean",
-       subtitle = "2025 regular season; one point represents one game",
-       x = "Away-team points (x)", y = "Home-team points (y)",
-       caption = "Data: nflverse/nfldata via nflreadr") +
-  theme_nfl_lab() -> score_plot
+  ggplot(aes(y = home_score, x = 1)) + # 1 is a dummy value. We could put any number we want here. I chose '1' to match the formula above
+  geom_point(alpha = 0.4, color = "#176B87") + # all the points
+  stat_summary(fun = mean, geom = "point", size = 10, fill = "gold", color = "gold", shape = 18) # The mean
 
-score_plot +
-  geom_hline(yintercept = unname(coef(mean_model)[1]),
-             color = "#B44737", linewidth = 1) -> mean_plot
 
-mean_plot
 ```
 
-The x-axis is on the graph, but the mean model does not use x. Its line stays flat.
+The teal dots are the data (each home_score).
 
-Find one observation above the line and one below it. What would we lose if we showed only the mean and hid all the observations?
+The gold diamond is the mean. The mean minimizes the distance between itself and all the dots.
 
-## 2. Add a slope
+The distance between each dot and the mean is like an 'error' in the prediction.
 
-Before running the next chunk, guess whether the fitted line will slope up, slope down, or be nearly flat.
+We will see that the general linear model tries to minimize 'error'--the distance between its predictions (the gold diamond) and each data point (teal dots).
+
+## 2. Let's add a predictor
+
+Let's see whether there is a relation between home_score and away_score. 
+
+Maybe the more the home team scores, the less the away team scores (a negative relation).
+
+### First, let's calculate a correlation
+
+```{r}
+analysis_games |>
+  select(home_score, away_score) |>
+  correlate()
+```
+
+### Now let's fit a linear model!
+
+Replace the '1' in the previous linear model with away_score.
 
 ```{r}
 score_model <- lm(home_score ~ away_score, data = analysis_games)
-coef(score_model)
+
+score_model
 ```
 
-`home_score ~ away_score` tells R to model home-team points as a function of away-team points. An intercept is included by default.
+In the above model, away_score is the x or predictor, home_score is the y or response.
+
+In the output, we see the intercept has changed a little. That is because the intercept does not represent the mean anymore. It represents the value of 'y' when x = '0'.
+
+In other words, if the away team doesn't score, we expect the home team to score 24.6 points.
+
+We also get a value for away_score. This value is very, very similar to the correlation we saw above.
+
+The difference comes from:  
+* correlations are in standard deviation units
+* slopes are the predicted change in y for each one-unit increase in x
+
+In other words, slopes are not standardized like correlation coefficients.
+
+Let's visualize the model.
 
 ```{r}
 #| fig-width: 9
 #| fig-height: 6
 
-score_plot +
+analysis_games |>
+  ggplot(aes(y = home_score, x = away_score)) + # 1 is a dummy value. We could put any number we want here. I chose '1' to match the formula above
+  geom_point(alpha = 0.4, color = "#176B87") +
   geom_hline(yintercept = unname(coef(mean_model)[1]),
-             color = "grey50", linetype = "dashed", linewidth = 0.8) +
+             color = "grey50", linetype = "dashed", linewidth = 0.8) + # a horizontal line reprsenting the mean
+  geom_vline(xintercept = 0,
+             color = "grey50", linetype = "solid", linewidth = 1) +
   geom_abline(intercept = unname(coef(score_model)[1]),
               slope = unname(coef(score_model)[2]),
-              color = "#B44737", linewidth = 1) +
-  labs(title = "What changes when we add away-team points?",
-       subtitle = "Dashed: mean model; solid: regression with a predictor") -> fitted_plot
+              color = "#B44737", linewidth = 1) +  # A sloping line representing the relation between x and y
+  annotate("point", x = 0, y = 24.61, colour = "gold", fill = "gold", size = 10, shape = 18) # showing the intercept when x = 0
 
-fitted_plot
 ```
+The solid vertical line shows where x = 0.
 
-The fitted slope in this dataset is close to zero. That is a result to interpret, not a problem to repair. Adding a predictor does not guarantee a useful relationship.
+The gold diamond represents the intercept in the model (when x = 0)
 
-Some score pairs occur in multiple games, so points can overlap.
+The mean is the dashed line
+
+The slope representing the relation between away_score and home_score is the red line
+
+The red line is a slightly better model because it has less 'error.' 
+
+That means the distance between each dot and the red line is less than the distance between each dot and the dashed line.
+
+We call the distance between the real data point (the dots) and the predicted data point (the red line), a residual. (what's left over after our prediction)
 
 ## 3. Read the equation
 
-For each observation $i$:
+For each observation (data point) $i$:
 
 $$
 y_i = b_0 + b_1x_i + e_i
@@ -148,7 +214,7 @@ $$
 | $b_0$ | The intercept: fitted home score when away points = 0 | Points |
 | $b_1$ | The slope: change in fitted home score per additional away point | Home points per away point |
 | $x_i$ | The observed away score for game i | Away points |
-| $e_i$ | The residual: observed home score minus fitted home score | Points |
+| $e_i$ | The residual: observed home score minus fitted home score (error) | Points |
 
 The fitted value, written $\hat{y}_i$ ("y-hat"), is just the part on the line:
 
@@ -156,34 +222,33 @@ $$
 \hat{y}_i = b_0 + b_1x_i
 $$
 
-So $y_i = \hat{y}_i + e_i$. The residual belongs in the equation for an observed value; it is not an extra value we add when calculating the fitted line.
+So $y_i = \hat{y}_i + e_i$. The residual (or error) is part of the model.
 
-Here we use $e_i$ for a calculated sample residual. In statistical model descriptions, an error term can instead refer to an unobserved deviation from the population relationship.
-
-**Your interpretation:** Use the real coefficients to explain the fitted home score at x = 0 and the change associated with one additional away point. Include the units.
 
 ## 4. Make the pieces easier to see
 
-The real fitted line is nearly flat, so we'll use six **invented** observations to see the geometry. These are not NFL data.
-
-The line below is one we choose, not a line fitted by `lm()`.
+Because the slope in our example is really flat, let's use some fake data to make all the parts of the equation clearer.
 
 ```{r}
-toy <- tibble(x = 0:5, y = c(2, 5, 4, 8, 9, 8))
+example_data <- tibble(x = 0:5, y = c(2, 5, 4, 8, 9, 8)) # some fake data
 
-chosen_intercept <- 3
-chosen_slope <- 2
+chosen_intercept <- 3 # we can pick any number we want for this example
+chosen_slope <- 2 # we can pick any number we want for this example
 
-toy |>
+example_data |>
   mutate(yhat = chosen_intercept + chosen_slope * x,
-         residual = y - yhat) -> toy_values
+         residual = y - yhat) -> example_data_values # notice that I just wrote the equation by hand here y_hat = intercept + slope * x. Residual is the difference between y (the real data) and yhat (the predicted value)
 
-toy_values
+example_data_values
 ```
 
-Find x = 3. Calculate its fitted value using `3 + 2 * 3`. Then subtract that value from its observed y.
+Let's practice using the equation.
 
-Before changing any values, run the graph below. Complete the hand calculation first, then compare it with the table and picture.
+1. Find x = 3 in the table. 
+2. Calculate its fitted value using `3 + 2 * 3`. 
+3. Then subtract that value from its observed y.
+
+Let's visualize this fake data
 
 ```{r}
 #| fig-width: 9
