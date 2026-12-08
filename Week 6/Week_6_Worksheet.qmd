@@ -259,10 +259,10 @@ y_at_zero <- chosen_intercept
 y_at_one <- chosen_intercept + chosen_slope
 y_at_three <- chosen_intercept + 3 * chosen_slope
 
-toy_values |>
-  filter(x == 3) -> toy_focus
+example_data_values |>
+  filter(x == 3) -> example_data_focus
 
-ggplot(toy_values, aes(x = x, y = y)) +
+ggplot(example_data_values, aes(x = x, y = y)) +
   geom_point(size = 3, color = "grey35") +
   geom_abline(intercept = chosen_intercept, slope = chosen_slope,
               color = "#176B87", linewidth = 1) +
@@ -273,7 +273,7 @@ ggplot(toy_values, aes(x = x, y = y)) +
            color = "grey45", linetype = "dashed") +
   annotate("segment", x = 3, xend = 3, y = y_at_one, yend = y_at_three,
            color = "grey45", linetype = "dashed") +
-  geom_segment(data = toy_focus,
+  geom_segment(data = example_data_focus,
                aes(xend = x, y = yhat, yend = y),
                color = "#B44737", linewidth = 1.4) +
   annotate("text", x = 1.8, y = y_at_one - 1.5, label = "Change in x = 2") +
@@ -284,9 +284,7 @@ ggplot(toy_values, aes(x = x, y = y)) +
        x = "Invented x", y = "Invented y",
        caption = "Invented data; line coefficients chosen, not estimated") +
   scale_x_continuous(breaks = 0:5) +
-  theme_nfl_lab() -> toy_plot
-
-toy_plot
+  theme_nfl_lab()
 ```
 
 The dashed triangle shows the slope: change in fitted y divided by change in x. A bigger slope has a steeper line; the scale and units of the axes still matter.
